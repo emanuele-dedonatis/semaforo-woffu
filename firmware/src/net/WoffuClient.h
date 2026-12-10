@@ -37,6 +37,8 @@ public:
     // elegirla (ver tools/toggle_sign.py, que verifica este comportamiento
     // contra la API real).
     bool toggleSign();
+    // Codigo HTTP del ultimo toggleSign() (-1 = sin respuesta), para los mensajes de error.
+    int lastSignHttpStatus() const { return lastSignHttpStatus_; }
     bool credentialsInvalid() const { return credentialsInvalid_; }
 
 private:
@@ -52,6 +54,7 @@ private:
     String username_;
     String password_;
     String accessToken_;
+    int lastSignHttpStatus_ = 0;
     String userId_;
     String diariesHost_ = "app.woffu.com";
     bool diariesHostDiscovered_ = false;

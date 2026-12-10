@@ -653,7 +653,8 @@ void AppStateMachine::handleRunning() {
                 setLed(ledFastBlink(LedColor::GREEN));
             } else {
                 logPrintln("Woffu API: error al registrar el fichaje por NFC.");
-                remote_.sendEvent("error", "Error al registrar el fichaje por NFC.");
+                remote_.sendEvent("error", "Error al registrar el fichaje por NFC (HTTP " +
+                                               String(woffuClient_.lastSignHttpStatus()) + ").");
                 setLed(ledFastBlink(LedColor::YELLOW));
             }
         } else {
@@ -862,7 +863,8 @@ SignOutcome AppStateMachine::signTowards(bool isEntry, const char* origin, Strin
         setWoffuStatus(isEntry ? WoffuStatus::CLOCKED_IN : WoffuStatus::CLOCKED_OUT);
         return SignOutcome::SIGNED;
     }
-    message = String("error al registrar el fichaje de ") + label + " en Woffu.";
+    message = String("error al registrar el fichaje de ") + label + " en Woffu (HTTP " +
+              String(woffuClient_.lastSignHttpStatus()) + ").";
     logPrintf("Woffu API: error al registrar el fichaje %s de %s.\n", origin, label);
     return SignOutcome::FAILED;
 }
@@ -941,6 +943,8 @@ void AppStateMachine::executeRemoteCommand(const RemoteCommand& command, PollMod
         remote_.sendAck(command.id, ok, message);
         if (outcome == SignOutcome::SIGNED) {
             remote_.sendEvent("sign", "Fichaje remoto: " + message);
+        } else if (outcome == SignOutcome::FAILED) {
+            remote_.sendEvent("error", "Fichaje remoto: " + message);
         }
         // Repoll inmediato para confirmar el estado real (y el LED).
         nextPollAtMs_ = millis();

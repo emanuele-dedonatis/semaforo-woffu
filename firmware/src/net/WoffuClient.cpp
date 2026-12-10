@@ -18,11 +18,10 @@ constexpr const char* kWorkdayUrlSuffix = "/diarysummaries/workday";
 // token), y es la misma llamada en ambos sentidos (el servidor decide segun el
 // ultimo estado registrado del usuario). kSignRequestUrl es el endpoint que usa
 // hoy la web app de Woffu (capturado en diciembre 2026): responde 201 y procesa
-// el fichaje de forma asincrona. kLegacySignsUrl es el antiguo (sincrono), que
-// sigue aceptando fichajes pero con el que Woffu dejaba horas "no
-// categorizadas"; solo se usa si el nuevo no existe (404/405).
+// el fichaje de forma asincrona. No se usa el antiguo /api/svc/signs/signs
+// (sincrono): sigue aceptando fichajes, pero con el Woffu dejaba horas "no
+// categorizadas". Si el nuevo falla, el fichaje falla y se avisa.
 constexpr const char* kSignRequestUrl = "https://app.woffu.com/api/svc/signs/v2/signs/signrequest";
-constexpr const char* kLegacySignsUrl = "https://app.woffu.com/api/svc/signs/signs";
 
 // Minutos al oeste de UTC, misma convencion que JS Date.prototype.getTimezoneOffset()
 // (positivo si la zona esta detras de UTC - signo invertido respecto a lo intuitivo,
@@ -254,11 +253,12 @@ bool WoffuClient::toggleSign() {
                   "\"latitude\":null,\"longitude\":null,\"timezoneOffset\":" +
                   String(timezoneOffsetMinutes()) + "}";
     int status = authenticatedPostJson(kSignRequestUrl, body);
-    if (status == HTTP_CODE_NOT_FOUND || status == HTTP_CODE_METHOD_NOT_ALLOWED) {
-        logPrintln("Woffu API: signrequest no disponible, se usa el endpoint antiguo.");
-        status = authenticatedPostJson(kLegacySignsUrl, body);
+    lastSignHttpStatus_ = status;
+    if (status < 200 || status >= 300) {
+        logPrintf("Woffu API: el fichaje ha fallado (HTTP %d).\n", status);
+        return false;
     }
-    return status >= 200 && status < 300;
+    return true;
 }
 
 WoffuStatus WoffuClient::fetchStatus() {

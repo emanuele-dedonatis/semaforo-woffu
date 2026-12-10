@@ -274,7 +274,7 @@ Content-Type: application/json
 
 Es el endpoint que usa la web app de Woffu (capturado en diciembre de 2026; la web lo llama en el subdominio de la empresa, pero el gateway `/api/svc/` es el mismo que el de `/signs/slots`, que funciona en `app.woffu.com`). Responde `201 Created` con una cabecera `Location: /api/priv/v1/signs/signrequest/<id>`: el fichaje se procesa de forma **asíncrona** (la web recibe el resultado por SignalR, evento `SignEventResult`). El firmware no escucha ese canal: da por bueno cualquier 2xx y el siguiente sondeo de `/signs/slots` confirma el estado real.
 
-Hasta la v1.6.0 el firmware usaba el endpoint antiguo síncrono, `POST /api/svc/signs/signs` (mismo body, verificado con `tools/toggle_sign.py`). Sigue aceptando fichajes, pero con él Woffu dejó horas como "no categorizadas" en jornadas en que la web no lo hacía. Ahora solo se usa como reserva si `signrequest` responde 404/405 (`WoffuClient::toggleSign()`).
+Hasta la v1.6.0 el firmware usaba el endpoint antiguo síncrono, `POST /api/svc/signs/signs` (mismo body, verificado con `tools/toggle_sign.py`). Sigue aceptando fichajes, pero con él Woffu dejó horas como "no categorizadas" en jornadas en que la web no lo hacía. Ya no se usa en ningún caso, ni como reserva: si `signrequest` falla, `WoffuClient::toggleSign()` devuelve error (log con el código HTTP, evento `error` en la web app y LED ámbar parpadeando si fue por NFC) para que el fallo se vea.
 
 Puntos importantes:
 
