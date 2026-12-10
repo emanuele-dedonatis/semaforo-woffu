@@ -19,7 +19,7 @@ import urllib.request
 LOGIN_URL = "https://app.woffu.com/api/svc/accounts/authorization/token"
 USERS_URL = "https://app.woffu.com/api/users"
 SLOTS_URL = "https://app.woffu.com/api/svc/signs/v2/signs/slots"
-SIGNS_URL = "https://app.woffu.com/api/svc/signs/signs"
+SIGNS_URL = "https://app.woffu.com/api/svc/signs/v2/signs/signrequest"  # el que usa la web app (antes /api/svc/signs/signs)
 
 
 def login(username: str, password: str) -> str:

@@ -258,7 +258,7 @@ De esta respuesta solo se usan `isWeekend`/`isHoliday`: a `true` apagan el dispo
 ### Fichar/desfichar (toggle)
 
 ```
-POST https://app.woffu.com/api/svc/signs/signs
+POST https://app.woffu.com/api/svc/signs/v2/signs/signrequest
 Authorization: Bearer <accessToken>
 Content-Type: application/json
 
@@ -272,7 +272,11 @@ Content-Type: application/json
 }
 ```
 
-Verificado contra la API real con `tools/toggle_sign.py` (a partir de un flujo capturado desde el navegador). Puntos importantes:
+Es el endpoint que usa la web app de Woffu (capturado en diciembre de 2026; la web lo llama en el subdominio de la empresa, pero el gateway `/api/svc/` es el mismo que el de `/signs/slots`, que funciona en `app.woffu.com`). Responde `201 Created` con una cabecera `Location: /api/priv/v1/signs/signrequest/<id>`: el fichaje se procesa de forma **asíncrona** (la web recibe el resultado por SignalR, evento `SignEventResult`). El firmware no escucha ese canal: da por bueno cualquier 2xx y el siguiente sondeo de `/signs/slots` confirma el estado real.
+
+Hasta la v1.6.0 el firmware usaba el endpoint antiguo síncrono, `POST /api/svc/signs/signs` (mismo body, verificado con `tools/toggle_sign.py`). Sigue aceptando fichajes, pero con él Woffu dejó horas como "no categorizadas" en jornadas en que la web no lo hacía. Ahora solo se usa como reserva si `signrequest` responde 404/405 (`WoffuClient::toggleSign()`).
+
+Puntos importantes:
 
 - **No lleva `UserId`**: a diferencia de `/diarysummaries/workday`, aquí el servidor infiere el usuario a partir del propio `accessToken`.
 - **Misma llamada para fichar y para desfichar**: el body es idéntico en ambos sentidos, el backend de Woffu decide la dirección según el último estado registrado del usuario. El firmware (`WoffuClient::toggleSign()`) no indica ninguna dirección explícita; el texto de log ("fichando entrada"/"fichando salida") es solo informativo, basado en el último `WoffuStatus` cacheado por `AppStateMachine` (ver `## NFC Reader`), no en un campo del body.

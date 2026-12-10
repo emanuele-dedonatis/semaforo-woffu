@@ -46,7 +46,8 @@ private:
                           int* statusOut = nullptr);
     bool discoverDiariesHost();
     void updateTodayWork(JsonArrayConst slots);
-    bool authenticatedPostJson(const String& url, const String& jsonBody);
+    // Codigo HTTP de la respuesta, o -1 si no hubo respuesta (o fallo el login).
+    int authenticatedPostJson(const String& url, const String& jsonBody);
 
     String username_;
     String password_;

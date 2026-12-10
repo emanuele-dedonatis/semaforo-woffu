@@ -14,11 +14,15 @@ constexpr const char* kUsersUrl = "https://app.woffu.com/api/users";
 constexpr const char* kCompaniesUrl = "https://app.woffu.com/api/companies";
 constexpr const char* kWorkdayUrlPrefix = "https://app.woffu.com/api/svc/core/users/";
 constexpr const char* kWorkdayUrlSuffix = "/diarysummaries/workday";
-// Verificado contra la API real con tools/toggle_sign.py: el body no lleva
-// UserId (el servidor lo infiere del token), y fichar/desfichar es la misma
-// llamada en ambos sentidos (el servidor decide segun el ultimo estado
-// registrado del usuario).
-constexpr const char* kSignsUrl = "https://app.woffu.com/api/svc/signs/signs";
+// Fichar/desfichar: el body no lleva UserId (el servidor lo infiere del
+// token), y es la misma llamada en ambos sentidos (el servidor decide segun el
+// ultimo estado registrado del usuario). kSignRequestUrl es el endpoint que usa
+// hoy la web app de Woffu (capturado en diciembre 2026): responde 201 y procesa
+// el fichaje de forma asincrona. kLegacySignsUrl es el antiguo (sincrono), que
+// sigue aceptando fichajes pero con el que Woffu dejaba horas "no
+// categorizadas"; solo se usa si el nuevo no existe (404/405).
+constexpr const char* kSignRequestUrl = "https://app.woffu.com/api/svc/signs/v2/signs/signrequest";
+constexpr const char* kLegacySignsUrl = "https://app.woffu.com/api/svc/signs/signs";
 
 // Minutos al oeste de UTC, misma convencion que JS Date.prototype.getTimezoneOffset()
 // (positivo si la zona esta detras de UTC - signo invertido respecto a lo intuitivo,
@@ -207,9 +211,9 @@ bool WoffuClient::authenticatedGet(const String& url, JsonDocument& doc, const J
     return false;
 }
 
-bool WoffuClient::authenticatedPostJson(const String& url, const String& jsonBody) {
+int WoffuClient::authenticatedPostJson(const String& url, const String& jsonBody) {
     if (accessToken_.isEmpty() && !login()) {
-        return false;
+        return -1;
     }
 
     // Mismo patron de reintento tras 401 que authenticatedGet().
@@ -220,7 +224,7 @@ bool WoffuClient::authenticatedPostJson(const String& url, const String& jsonBod
         HTTPClient http;
         if (!http.begin(client, url)) {
             logPrintf("Woffu API: no se pudo iniciar la conexion a %s\n", url.c_str());
-            return false;
+            return -1;
         }
         http.useHTTP10(true);
         http.addHeader("Authorization", "Bearer " + accessToken_);
@@ -231,15 +235,15 @@ bool WoffuClient::authenticatedPostJson(const String& url, const String& jsonBod
         if (status == HTTP_CODE_UNAUTHORIZED) {
             http.end();
             if (!login()) {
-                return false;
+                return -1;
             }
             continue;
         }
         http.end();
-        return status >= 200 && status < 300;
+        return status;
     }
 
-    return false;
+    return -1;
 }
 
 bool WoffuClient::toggleSign() {
@@ -249,7 +253,12 @@ bool WoffuClient::toggleSign() {
     String body = "{\"agreementEventId\":null,\"requestId\":null,\"deviceId\":\"WebApp\","
                   "\"latitude\":null,\"longitude\":null,\"timezoneOffset\":" +
                   String(timezoneOffsetMinutes()) + "}";
-    return authenticatedPostJson(kSignsUrl, body);
+    int status = authenticatedPostJson(kSignRequestUrl, body);
+    if (status == HTTP_CODE_NOT_FOUND || status == HTTP_CODE_METHOD_NOT_ALLOWED) {
+        logPrintln("Woffu API: signrequest no disponible, se usa el endpoint antiguo.");
+        status = authenticatedPostJson(kLegacySignsUrl, body);
+    }
+    return status >= 200 && status < 300;
 }
 
 WoffuStatus WoffuClient::fetchStatus() {
